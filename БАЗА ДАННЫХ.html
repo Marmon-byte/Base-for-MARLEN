@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Учет энергетиков</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background-color: #0b3d91;
+    background-image: url("https://upload.wikimedia.org/wikipedia/commons/5/5e/Red_Bull_logo.svg");
+    background-repeat: repeat;
+    background-size: 150px;
+    background-attachment: fixed;
+    background-blend-mode: overlay;
+    color: white;
+}
+
+h2 {
+    text-align: center;
+}
+
+button {
+    padding: 8px 15px;
+    margin: 5px;
+    cursor: pointer;
+    border: none;
+    background: #1e90ff;
+    color: white;
+    border-radius: 5px;
+}
+
+button:hover {
+    background: #63b3ff;
+}
+
+input, select {
+    padding: 6px;
+    margin: 5px;
+    border-radius: 5px;
+    border: none;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    background: white;
+    color: black;
+}
+
+th {
+    background: #1e90ff;
+    color: white;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: center;
+}
+
+.status-expired { color: red; font-weight: bold; }
+.status-critical { color: orange; font-weight: bold; }
+.status-neutral { color: goldenrod; font-weight: bold; }
+.status-good { color: green; font-weight: bold; }
+
+.hidden { display: none; }
+
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,50,0.9);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content {
+    background: #1e3a8a;
+    padding: 30px;
+    text-align: center;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <h2>⚡ База мерчендайзера ⚡</h2>
+        <button onclick="showAdd()">➕ Внести данные</button>
+        <button onclick="showCheck()">📋 Проверить партии</button>
+    </div>
+</div>
+
+<!-- Добавление -->
+<div id="addSection" class="hidden">
+    <h2>➕ Добавить партию</h2>
+    <select id="storeType">
+        <option value="">Выберите тип предприятия</option>
+        <option value="Супермаркет">Супермаркет</option>
+        <option value="АЗС">АЗС</option>
+    </select>
+
+    <input type="text" id="store" placeholder="Название магазина">
+    <input type="text" id="street" placeholder="Улица">
+
+    <input type="number" id="shelf" placeholder="Полка">
+    <input type="text" id="batch" placeholder="Партия">
+    <input type="date" id="expiry">
+    <input type="number" id="quantity" placeholder="Количество">
+    <button onclick="addData()">Сохранить</button>
+    <button onclick="goHome()">Назад</button>
+</div>
+
+<!-- Проверка / поиск -->
+<div id="checkSection" class="hidden">
+    <h2>📋 Список партий</h2>
+
+    <select id="searchType" onchange="updateStoreNamesSearch()">
+        <option value="">Все типы</option>
+        <option value="Супермаркет">Супермаркет</option>
+        <option value="АЗС">АЗС</option>
+    </select>
+
+    <select id="searchStore" onchange="updateStreetsSearch()">
+        <option value="">Все предприятия</option>
+    </select>
+
+    <select id="searchStreet" onchange="renderTable()">
+        <option value="">Все улицы</option>
+    </select>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Тип</th>
+                <th>Магазин</th>
+                <th>Улица</th>
+                <th>Полка</th>
+                <th>Партия</th>
+                <th>Срок</th>
+                <th>Кол-во</th>
+                <th>Статус</th>
+                <th>❌</th>
+            </tr>
+        </thead>
+        <tbody id="dataTable"></tbody>
+    </table>
+
+    <button onclick="goHome()">Назад</button>
+</div>
+
+<script>
+let database = JSON.parse(localStorage.getItem("energyDB")) || [];
+
+function saveDB() {
+    localStorage.setItem("energyDB", JSON.stringify(database));
+}
+
+function showAdd() {
+    document.getElementById("modal").style.display = "none";
+    document.getElementById("addSection").classList.remove("hidden");
+}
+
+function showCheck() {
+    document.getElementById("modal").style.display = "none";
+    document.getElementById("checkSection").classList.remove("hidden");
+    renderSearchOptions();
+    renderTable();
+}
+
+function goHome() {
+    document.getElementById("modal").style.display = "flex";
+    document.getElementById("addSection").classList.add("hidden");
+    document.getElementById("checkSection").classList.add("hidden");
+}
+
+// Добавление данных
+function addData() {
+    let storeType = document.getElementById("storeType").value;
+    let store = document.getElementById("store").value.trim();
+    let street = document.getElementById("street").value.trim();
+    let shelf = document.getElementById("shelf").value.trim();
+    let batch = document.getElementById("batch").value.trim();
+    let expiry = document.getElementById("expiry").value;
+    let quantity = document.getElementById("quantity").value;
+
+    if (!storeType || !store || !street || !shelf || !batch || !expiry || !quantity) {
+        alert("Заполните все поля!");
+        return;
+    }
+
+    database.push({ storeType, store, street, shelf: Number(shelf), batch, expiry, quantity: Number(quantity) });
+    saveDB();
+    alert("Сохранено!");
+
+    document.getElementById("storeType").value = "";
+    document.getElementById("store").value = "";
+    document.getElementById("street").value = "";
+    document.getElementById("shelf").value = "";
+    document.getElementById("batch").value = "";
+    document.getElementById("expiry").value = "";
+    document.getElementById("quantity").value = "";
+}
+
+// Удаление
+function deleteItem(index) {
+    database.splice(index, 1);
+    saveDB();
+    renderTable();
+}
+
+// Статус по сроку
+function getStatus(expiry) {
+    let today = new Date();
+    let expDate = new Date(expiry);
+    let diff = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+
+    if (diff < 0) return '<span class="status-expired">Просрочен</span>';
+    if (diff <= 7) return '<span class="status-critical">Критично</span>';
+    if (diff <= 30) return '<span class="status-neutral">Скоро истекает</span>';
+    return '<span class="status-good">Годен</span>';
+}
+
+// Поиск: обновление списка магазинов
+function renderSearchOptions() {
+    updateStoreNamesSearch();
+    updateStreetsSearch();
+}
+
+function updateStoreNamesSearch() {
+    let type = document.getElementById("searchType").value;
+    let storeSelect = document.getElementById("searchStore");
+    let streetSelect = document.getElementById("searchStreet");
+
+    storeSelect.innerHTML = '<option value="">Все магазины</option>';
+    streetSelect.innerHTML = '<option value="">Все улицы</option>';
+
+    let filteredStores = database.filter(item => !type || item.storeType === type)
+                                 .map(item => item.store);
+    [...new Set(filteredStores)].forEach(store => {
+        let opt = document.createElement("option");
+        opt.value = store;
+        opt.textContent = store;
+        storeSelect.appendChild(opt);
+    });
+
+    renderTable();
+}
+
+function updateStreetsSearch() {
+    let type = document.getElementById("searchType").value;
+    let store = document.getElementById("searchStore").value;
+    let streetSelect = document.getElementById("searchStreet");
+
+    streetSelect.innerHTML = '<option value="">Все улицы</option>';
+
+    let filteredStreets = database.filter(item => 
+        (!type || item.storeType === type) && 
+        (!store || item.store === store)
+    ).map(item => item.street);
+
+    [...new Set(filteredStreets)].forEach(street => {
+        let opt = document.createElement("option");
+        opt.value = street;
+        opt.textContent = street;
+        streetSelect.appendChild(opt);
+    });
+
+    renderTable();
+}
+
+// Вывод таблицы
+function renderTable() {
+    let tbody = document.getElementById("dataTable");
+    let type = document.getElementById("searchType").value;
+    let store = document.getElementById("searchStore").value;
+    let street = document.getElementById("searchStreet").value;
+
+    let filtered = database.filter(item => 
+        (!type || item.storeType === type) &&
+        (!store || item.store === store) &&
+        (!street || item.street === street)
+    );
+
+    filtered.sort((a, b) => {
+        if (a.shelf !== b.shelf) return a.shelf - b.shelf;
+        return a.batch.localeCompare(b.batch);
+    });
+
+    tbody.innerHTML = "";
+    filtered.forEach((item, index) => {
+        tbody.innerHTML += `
+            <tr>
+                <td>${item.storeType}</td>
+                <td>${item.store}</td>
+                <td>${item.street}</td>
+                <td>${item.shelf}</td>
+                <td>${item.batch}</td>
+                <td>${item.expiry}</td>
+                <td>${item.quantity}</td>
+                <td>${getStatus(item.expiry)}</td>
+                <td><button onclick="deleteItem(${index})">❌</button></td>
+            </tr>
+        `;
+    });
+}
+</script>
+
+</body>
+</html>
